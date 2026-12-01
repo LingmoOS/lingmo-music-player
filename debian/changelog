@@ -1,0 +1,5 @@
+lingmo-music-player (1.0.0) unstable; urgency=medium
+
+  * Initial release: local audio playback with playlist, transport and MPRIS.
+
+ -- Lingmo OS Team <team@lingmo.org>  Wed, 02 Dec 2026 00:55:00 +0800
