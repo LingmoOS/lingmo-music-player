@@ -190,7 +190,7 @@ protected:
         m_header->setGeometry({0, 0, rect.width, kHeaderHeight});
         if (Lingmo::ui::Window* surface = window())
             surface->setBackgroundBlur(rect, Lingmo::ui::Theme::current().windowRadius);
-        m_owner.layoutContent({0, kHeaderHeight, rect.width, std::max(0.0, rect.height - kHeaderHeight)});
+        m_owner.layoutContent({0, 0, rect.width, rect.height});
     }
 
     void paint(Lingmo::ui::Painter& painter) override
@@ -201,14 +201,12 @@ protected:
         const bool glass = window() && window()->backgroundGlassAvailable();
         // macOS 27: the sidebar is a flat, high-transparency background-blur
         // material (not glass refraction), the content is a plain opaque pane,
-        // and a single hairline separates them. No rounded card, no glass on
-        // the content plane.
-        painter.fillRect({side, kHeaderHeight, rect.width - side, std::max(0.0, rect.height - kHeaderHeight)},
-                         theme.background);
-        painter.fillRect({0, kHeaderHeight, side, std::max(0.0, rect.height - kHeaderHeight)},
+        // and a single hairline separates them. Both are full-height so the
+        // translucent header overlays them instead of becoming a separate band.
+        painter.fillRect({side, 0, rect.width - side, rect.height}, theme.background);
+        painter.fillRect({0, 0, side, rect.height},
                          theme.secondBackground.withAlpha(glass ? 0.80 : 1.0));
-        painter.fillRect({side, kHeaderHeight, 1, std::max(0.0, rect.height - kHeaderHeight)},
-                         theme.text.withAlpha(0.10));
+        painter.fillRect({side, 0, 1, rect.height}, theme.text.withAlpha(0.10));
     }
 
 private:
@@ -465,20 +463,22 @@ void MusicWindow::showMenu()
 void MusicWindow::layoutContent(const Lingmo::ui::RectF& area)
 {
     const Lingmo::ui::Theme& theme = Lingmo::ui::Theme::current();
-    const double top = area.y;
     const double side = std::min(kSidebarWidth, area.width);
     const double sp = theme.mediumSpacing;
     const double lg = theme.largeSpacing;
 
-    m_playlist->setGeometry({0, top, side, area.height});
-    m_appTitle->setGeometry({20, top, side - 40, kHeaderHeight});
+    // The app title sits at the top of the sidebar, inside the header band;
+    // the playlist and the now-playing pane begin below the translucent header.
+    m_appTitle->setGeometry({20, 0, side - 40, kHeaderHeight});
+    m_playlist->setGeometry({0, kHeaderHeight, side, std::max(0.0, area.height - kHeaderHeight)});
 
     // The now-playing region is the plain content pane — no card, no glass —
     // its contents laid out directly on the page with breathing room.
-    m_nowPlaying->setGeometry({side, top, std::max(0.0, area.width - side), area.height});
+    m_nowPlaying->setGeometry({side, kHeaderHeight, std::max(0.0, area.width - side),
+                               std::max(0.0, area.height - kHeaderHeight)});
 
     // The playlist column.
-    double y = kHeaderHeight + sp;
+    double y = sp;
     const double playlistWidth = side - 32;
     for (const auto& child : m_playlist->children()) {
         if (auto* row = dynamic_cast<PlaylistRow*>(child.get())) {

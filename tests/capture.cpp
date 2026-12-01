@@ -33,7 +33,6 @@ int main(int argc, char** argv)
     }
 
     Lingmo::ui::Application app(argc, argv, Lingmo::ui::Application::Platform::Headless);
-    Lingmo::ui::TestInput::setGlassAvailable(true);
     Lingmo::ui::Theme::setCurrent(Lingmo::ui::Theme::light());
 
     music::MusicWindow window(files);
