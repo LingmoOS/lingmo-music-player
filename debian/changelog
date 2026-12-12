@@ -1,3 +1,13 @@
+lingmo-music-player (1.2.2) unstable; urgency=medium
+
+  * Visual polish: a larger hero artwork with a soft shadow, an accent
+    gradient placeholder with an accent note instead of a grey slab on the
+    Now Playing and full-screen pages, a bigger track title, and a current
+    queue row that follows the sidebar's selection style (floating lit
+    plate in liquid glass).
+
+ -- Lingmo OS Team <team@lingmo.org>  Sun, 13 Dec 2026 00:30:00 +0800
+
 lingmo-music-player (1.2.1) unstable; urgency=medium
 
   * Track rows: the artist, duration, placeholder note and playing

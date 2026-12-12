@@ -108,10 +108,21 @@ protected:
     void paint(Lingmo::ui::Painter& painter) override
     {
         const Lingmo::ui::Theme& theme = Lingmo::ui::Theme::current();
-        if (row.current)
-            Lingmo::ui::paintLitPlate(painter, localRect(), theme.smallRadius, Lingmo::ui::Corners::Circular,
-                                      Lingmo::ui::color(Lingmo::ui::ColorId::Highlight), 0.14);
-        else if (isHovered())
+        if (row.current) {
+            // The same selection language as the sidebar's current item:
+            // a floating lit plate in liquid glass, a flat fill otherwise.
+            const Lingmo::ui::Color fill = Lingmo::ui::color(Lingmo::ui::ColorId::Highlight);
+            if (theme.controlStyle == 1) {
+                painter.drawOuterShadow(localRect(), theme.smallRadius, 5,
+                                        theme.darkMode ? Lingmo::ui::Color{0, 0, 0, 55}
+                                                       : Lingmo::ui::Color{0, 0, 0, 20},
+                                        {0, 1.0}, Lingmo::ui::Corners::Circular);
+                Lingmo::ui::paintLitPlate(painter, localRect(), theme.smallRadius,
+                                          Lingmo::ui::Corners::Circular, fill, 0.5);
+            } else {
+                painter.drawSmoothRectangle(localRect(), theme.smallRadius, fill);
+            }
+        } else if (isHovered())
             painter.fillRoundedRect(localRect(), theme.smallRadius, theme.text.withAlpha(0.05));
         // The playing indicator: three bars where the index sits.
         m_index->setVisible(!row.current);

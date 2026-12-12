@@ -25,9 +25,9 @@ namespace music {
 
 namespace {
 
-constexpr double kArtworkSize = 160;
+constexpr double kArtworkSize = 200;
 constexpr double kPagePadding = 32;
-constexpr double kHeroHeight = 208;
+constexpr double kHeroHeight = 240;
 
 std::string formatTime(double seconds)
 {
@@ -60,11 +60,11 @@ NowPlayingPage::NowPlayingPage(MusicWindow& window)
     m_artwork->setFillMode(Lingmo::ui::ImageView::FillMode::PreserveAspectCrop);
     m_artwork->setCornerRadius(theme.bigRadius);
     m_artwork->setSourceSize({kArtworkSize, kArtworkSize});
-    m_artworkNote = addChild<Lingmo::ui::Icon>("music-note", 56);
-    m_artworkNote->setColor(Lingmo::ui::color(Lingmo::ui::ColorId::DisabledText));
+    m_artworkNote = addChild<Lingmo::ui::Icon>("music-note", 64);
+    m_artworkNote->setColor(Lingmo::ui::color(Lingmo::ui::ColorId::Highlight));
 
     m_title = addChild<Lingmo::ui::Label>();
-    m_title->setFontSize(theme.fontSize() + 6);
+    m_title->setFontSize(theme.fontSize() + 10);
     m_title->setWeight(600);
     m_title->setElide(Lingmo::ui::Label::Elide::Right);
     m_artist = addChild<Lingmo::ui::Label>();
@@ -275,12 +275,21 @@ void NowPlayingPage::showSortMenu()
 
 void NowPlayingPage::paint(Lingmo::ui::Painter& painter)
 {
-    // The artwork's placeholder plate: content on the content plane, shown
-    // whenever there is no cover to decode.
-    if (!m_artwork->source().empty())
-        return;
     const Lingmo::ui::Theme& theme = Lingmo::ui::Theme::current();
-    painter.fillRoundedRect(m_artwork->geometry(), theme.bigRadius, theme.secondBackground);
+    const Lingmo::ui::RectF art = m_artwork->geometry();
+    // The artwork floats on a soft shadow, cover or placeholder alike.
+    painter.drawOuterShadow(art, theme.bigRadius, 8,
+                            theme.darkMode ? Lingmo::ui::Color{0, 0, 0, 90}
+                                           : Lingmo::ui::Color{0, 0, 0, 36},
+                            {0, 3}, Lingmo::ui::Corners::Circular);
+    if (m_artwork->source().empty()) {
+        // Placeholder: a wash of the accent rather than a flat grey slab.
+        const Lingmo::ui::Color accent = Lingmo::ui::color(Lingmo::ui::ColorId::Highlight);
+        painter.fillRoundedRect(art, theme.bigRadius,
+                                Lingmo::ui::LinearGradient::vertical(
+                                    art, accent.withAlpha(theme.darkMode ? 0.32 : 0.20),
+                                    accent.withAlpha(theme.darkMode ? 0.14 : 0.08)));
+    }
 }
 
 void NowPlayingPage::layout()
@@ -290,16 +299,16 @@ void NowPlayingPage::layout()
     // Hero: artwork left, everything else right of it.
     const double artworkY = 24;
     m_artwork->setGeometry({kPagePadding, artworkY, kArtworkSize, kArtworkSize});
-    m_artworkNote->setGeometry({kPagePadding + (kArtworkSize - 56) / 2,
-                                artworkY + (kArtworkSize - 56) / 2, 56, 56});
-    const double textLeft = kPagePadding + kArtworkSize + 28;
+    m_artworkNote->setGeometry({kPagePadding + (kArtworkSize - 64) / 2,
+                                artworkY + (kArtworkSize - 64) / 2, 64, 64});
+    const double textLeft = kPagePadding + kArtworkSize + 32;
     const double textRight = rect.width - kPagePadding - 44;
-    m_title->setGeometry({textLeft, artworkY + 4, textRight - textLeft, 30});
-    m_artist->setGeometry({textLeft, artworkY + 40, textRight - textLeft, 20});
+    m_title->setGeometry({textLeft, artworkY + 10, textRight - textLeft, 36});
+    m_artist->setGeometry({textLeft, artworkY + 54, textRight - textLeft, 20});
 
     const double seekLeft = textLeft + 8;
     const Lingmo::ui::SizeF seekHint = m_seek->sizeHint();
-    const double seekY = artworkY + 78;
+    const double seekY = artworkY + 102;
     const Lingmo::ui::SizeF timeHint = m_elapsed->sizeHint();
     m_seek->setGeometry({seekLeft, seekY, textRight - seekLeft - timeHint.width * 2 - 24, seekHint.height});
     m_elapsed->setGeometry({seekLeft, seekY + (seekHint.height - timeHint.height) / 2, timeHint.width,
@@ -311,7 +320,7 @@ void NowPlayingPage::layout()
     m_duration->setTextAlignment(Lingmo::ui::Label::TextAlignment::Right);
 
     // Transport row, centred on the text column.
-    const double transportY = seekY + seekHint.height + 14;
+    const double transportY = seekY + seekHint.height + 20;
     const double clusterW = 34 + 38 + 52 + 38 + 34 + 4 * 12;
     double x = textLeft + ((textRight - textLeft) - clusterW) / 2;
     m_shuffle->setGeometry({x, transportY + 4, 34, 34});

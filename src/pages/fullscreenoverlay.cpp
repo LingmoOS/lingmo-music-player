@@ -78,7 +78,7 @@ FullscreenOverlay::FullscreenOverlay(MusicWindow& window)
     m_artwork->setCornerRadius(theme.bigRadius + 2);
     m_artwork->setSourceSize({kArtworkSize, kArtworkSize});
     m_artworkNote = addChild<Lingmo::ui::Icon>("music-note", 72);
-    m_artworkNote->setColor(Lingmo::ui::color(Lingmo::ui::ColorId::DisabledText));
+    m_artworkNote->setColor(Lingmo::ui::color(Lingmo::ui::ColorId::Highlight));
 
     m_title = addChild<Lingmo::ui::Label>();
     m_title->setFontSize(theme.fontSize() + 10);
@@ -253,11 +253,21 @@ void FullscreenOverlay::paint(Lingmo::ui::Painter& painter)
     // The tinted backdrop over the window's glass: an opaque panel that
     // carries the page.
     painter.fillRect(localRect(), theme.background);
-    // The artwork's plate, for the tracks without a cover to show.
-    if (m_artwork->source().empty()) {
-        const Lingmo::ui::RectF rect = m_artwork->geometry();
-        if (rect.width > 0)
-            painter.fillRoundedRect(rect, theme.bigRadius + 2, theme.secondBackground);
+    // The artwork floats on a soft shadow; without a cover the plate is a
+    // wash of the accent, the same language as the Now Playing hero.
+    const Lingmo::ui::RectF art = m_artwork->geometry();
+    if (art.width > 0) {
+        painter.drawOuterShadow(art, theme.bigRadius + 2, 10,
+                                theme.darkMode ? Lingmo::ui::Color{0, 0, 0, 90}
+                                               : Lingmo::ui::Color{0, 0, 0, 36},
+                                {0, 3}, Lingmo::ui::Corners::Circular);
+        if (m_artwork->source().empty()) {
+            const Lingmo::ui::Color accent = Lingmo::ui::color(Lingmo::ui::ColorId::Highlight);
+            painter.fillRoundedRect(art, theme.bigRadius + 2,
+                                    Lingmo::ui::LinearGradient::vertical(
+                                        art, accent.withAlpha(theme.darkMode ? 0.32 : 0.20),
+                                        accent.withAlpha(theme.darkMode ? 0.14 : 0.08)));
+        }
     }
 }
 
