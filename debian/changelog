@@ -1,3 +1,11 @@
+lingmo-music-player (1.2.1) unstable; urgency=medium
+
+  * Track rows: the artist, duration, placeholder note and playing
+    indicator on the current row now use the highlight's foreground, so
+    they stay readable on the blue plate in both themes.
+
+ -- Lingmo OS Team <team@lingmo.org>  Sun, 13 Dec 2026 00:20:00 +0800
+
 lingmo-music-player (1.2.0) unstable; urgency=medium
 
   * Redesigned UI: sidebar navigation with Now Playing, Library, Playlists,

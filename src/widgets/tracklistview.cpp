@@ -4,6 +4,7 @@
 #include "tracklistview.h"
 
 #include "base/i18n.h"
+#include "ui/color_mixer.h"
 #include "ui/color_provider.h"
 #include "ui/glass_surface.h"
 #include "ui/icon.h"
@@ -56,6 +57,14 @@ public:
         // On the current row's blue plate the title turns to the
         // highlight's own foreground.
         m_title->setColor(data.current ? Lingmo::ui::ColorId::HighlightedText : Lingmo::ui::ColorId::Text);
+        // Secondary text follows the title onto the current row's highlight
+        // plate, a little quieter than the title itself.
+        const Lingmo::ui::ColorRecipe secondary =
+            data.current ? Lingmo::ui::withAlpha(Lingmo::ui::ColorId::HighlightedText, 0.75)
+                         : Lingmo::ui::ColorRecipe(Lingmo::ui::ColorId::DisabledText);
+        m_artist->setColor(secondary);
+        m_duration->setColor(secondary);
+        m_note->setColor(secondary);
         m_artist->setText(data.artist);
         m_duration->setText(data.duration > 0 ? formatTime(data.duration) : std::string("--:--"));
         m_thumb->setSource(data.coverPath);
@@ -111,10 +120,11 @@ protected:
         const Lingmo::ui::RectF rect = localRect();
         const double middle = rect.height / 2;
         const double heights[3] = {8, 14, 10};
+        // The bars sit on the highlight plate, so they take its foreground.
         for (int i = 0; i < 3; ++i) {
             const double height = row.playing ? heights[i] : heights[i] * 0.55;
             painter.fillRoundedRect({13 + i * 5.5, middle - height / 2, 3.5, height}, 1.5,
-                                    Lingmo::ui::color(Lingmo::ui::ColorId::Highlight));
+                                    Lingmo::ui::color(Lingmo::ui::ColorId::HighlightedText));
         }
     }
 
@@ -139,18 +149,15 @@ private:
         m_thumb->setCornerRadius(6);
         m_thumb->setSourceSize({kThumbSize, kThumbSize});
         m_note = addChild<Lingmo::ui::Icon>("music-note", 14);
-        m_note->setColor(Lingmo::ui::color(Lingmo::ui::ColorId::DisabledText));
 
         m_title = addChild<Lingmo::ui::Label>();
         m_title->setFontSize(theme.fontSize());
         m_title->setElide(Lingmo::ui::Label::Elide::Right);
         m_artist = addChild<Lingmo::ui::Label>();
         m_artist->setFontSize(theme.smallFontSize());
-        m_artist->setColor(Lingmo::ui::ColorId::DisabledText);
         m_artist->setElide(Lingmo::ui::Label::Elide::Right);
         m_duration = addChild<Lingmo::ui::Label>();
         m_duration->setFontSize(theme.smallFontSize());
-        m_duration->setColor(Lingmo::ui::ColorId::DisabledText);
         m_liked = addChild<Lingmo::ui::Icon>("heart-filled", 13);
         m_liked->setColor(Lingmo::ui::accent::pink);
 
