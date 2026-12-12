@@ -27,6 +27,7 @@ public:
         std::string trackId;  // an object path
         std::string title;
         std::string artist;
+        std::string album;
         int64_t length = 0;   // microseconds
         std::string url;
     };

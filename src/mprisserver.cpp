@@ -91,6 +91,10 @@ void MprisServer::publishPlayer()
         map["mpris:trackid"] = Variant(std::string("/org/lingmo/Music/Track/0"));
         map["xesam:title"] = Variant(m_metadata.title);
         map["xesam:artist"] = Variant(std::vector<std::string>{m_metadata.artist});
+        if (!m_metadata.album.empty())
+            map["xesam:album"] = Variant(m_metadata.album);
+        if (!m_metadata.url.empty())
+            map["xesam:url"] = Variant(m_metadata.url);
         map["mpris:length"] = Variant(int64_t(m_metadata.length));
         return Variant(map);
     });

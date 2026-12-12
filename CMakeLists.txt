@@ -3,7 +3,7 @@
 
 cmake_minimum_required(VERSION 3.16)
 
-project(lingmo-music-player VERSION 1.1.0 LANGUAGES CXX)
+project(lingmo-music-player VERSION 1.2.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -17,14 +17,29 @@ pkg_check_modules(MPV REQUIRED IMPORTED_TARGET mpv)
 
 add_library(music-core STATIC
     src/audioplayer.cpp
+    src/coverart.cpp
+    src/library.cpp
+    src/lyrics.cpp
     src/mprisserver.cpp
+    src/playback.cpp
+    src/settings.cpp
 )
 target_include_directories(music-core PUBLIC src)
 target_link_libraries(music-core PUBLIC Lingmo::SDKBase PkgConfig::MPV)
 
 add_library(music-ui STATIC
+    src/icons.cpp
     src/musicwindow.cpp
     src/globalmenu.cpp
+    src/widgets/minibar.cpp
+    src/widgets/tracklistview.cpp
+    src/pages/fullscreenoverlay.cpp
+    src/pages/importpage.cpp
+    src/pages/librarypage.cpp
+    src/pages/nowplayingpage.cpp
+    src/pages/page.cpp
+    src/pages/playlistspage.cpp
+    src/pages/settingspage.cpp
 )
 target_include_directories(music-ui PUBLIC src)
 target_link_libraries(music-ui PUBLIC music-core Lingmo::SDK)

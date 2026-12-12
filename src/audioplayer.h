@@ -37,6 +37,13 @@ struct TrackMetadata
 class AudioPlayer
 {
 public:
+    // An output device from mpv's list: "auto" first.
+    struct AudioDevice
+    {
+        std::string name;
+        std::string description;
+    };
+
     AudioPlayer();
     ~AudioPlayer();
 
@@ -55,6 +62,11 @@ public:
     // 0..100, and beyond 100 for software boost.
     void setVolume(double volume);
     void setLoop(LoopMode mode);
+
+    // The output device: mpv's enumerated list, and which one plays now.
+    std::vector<AudioDevice> audioDevices() const;
+    void setAudioDevice(const std::string& name);
+    std::string audioDevice() const;
 
     PlaybackState state() const { return m_state; }
     double position() const { return m_position; }
@@ -80,6 +92,7 @@ private:
     double m_duration = 0;
     double m_volume = 100;
     LoopMode m_loop = LoopMode::None;
+    std::string m_audioDevice = "auto";
     TrackMetadata m_metadata;
     std::string m_currentPath;
 };

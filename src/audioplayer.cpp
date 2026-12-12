@@ -157,6 +157,50 @@ void AudioPlayer::setLoop(LoopMode mode)
     mpv_set_property_string(m_mpv, "loop-file", value);
 }
 
+std::vector<AudioPlayer::AudioDevice> AudioPlayer::audioDevices() const
+{
+    std::vector<AudioDevice> devices;
+    if (!m_mpv)
+        return devices;
+    mpv_node list;
+    if (mpv_get_property(m_mpv, "audio-device-list", MPV_FORMAT_NODE, &list) < 0)
+        return devices;
+    if (list.format == MPV_FORMAT_NODE_ARRAY) {
+        for (int i = 0; i < list.u.list->num; ++i) {
+            const mpv_node& entry = list.u.list->values[i];
+            AudioDevice device;
+            if (entry.format == MPV_FORMAT_NODE_MAP) {
+                for (int j = 0; j < entry.u.list->num; ++j) {
+                    const char* key = entry.u.list->keys[j];
+                    const mpv_node& value = entry.u.list->values[j];
+                    if (value.format != MPV_FORMAT_STRING || !key)
+                        continue;
+                    if (std::strcmp(key, "name") == 0)
+                        device.name = value.u.string;
+                    else if (std::strcmp(key, "description") == 0)
+                        device.description = value.u.string;
+                }
+                devices.push_back(device);
+            }
+        }
+    }
+    mpv_free_node_contents(&list);
+    return devices;
+}
+
+void AudioPlayer::setAudioDevice(const std::string& name)
+{
+    m_audioDevice = name;
+    if (!m_mpv)
+        return;
+    mpv_set_property_string(m_mpv, "audio-device", name.c_str());
+}
+
+std::string AudioPlayer::audioDevice() const
+{
+    return m_audioDevice;
+}
+
 void AudioPlayer::pollEvents()
 {
     if (!m_mpv)

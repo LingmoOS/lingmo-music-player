@@ -1,15 +1,16 @@
 // SPDX-FileCopyrightText: 2026 LingmoOS Contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// Headless preview: renders the music player around a few audio files and
-// writes PNGs, so the playlist and now-playing layout can be looked at without
-// a session. libmpv needs no audio output to load a file's metadata headless.
+// Headless preview: renders every page of the music player around a few
+// audio files and writes PNGs, so the layouts can be looked at without a
+// session. libmpv needs no audio output to load a file's metadata headless.
 
 #include "musicwindow.h"
+#include "pages/fullscreenoverlay.h"
 
 #include "ui/application.h"
-#include "ui/test_input.h"
 #include "ui/theme.h"
+#include "ui/window.h"
 
 #include <cstdlib>
 #include <filesystem>
@@ -32,28 +33,38 @@ int main(int argc, char** argv)
                  "/usr/share/code/resources/app/out/vs/platform/accessibilitySignal/browser/media/terminalBell.mp3"};
     }
 
-    Lingmo::ui::Application app(argc, argv, Lingmo::ui::Application::Platform::Headless);
-    Lingmo::ui::Theme::setCurrent(Lingmo::ui::Theme::light());
+    const char* pages[] = {"now-playing", "library", "playlists", "local-files", "settings"};
+    const char* names[] = {"now-playing", "library", "playlists", "local-files", "settings"};
 
-    music::MusicWindow window(files);
-    window.window().setScale(1.0);
-    window.show();
+    int result = 0;
+    for (int themeIndex = 0; themeIndex < 2; ++themeIndex) {
+        Lingmo::ui::Application app(argc, argv, Lingmo::ui::Application::Platform::Headless);
+        Lingmo::ui::Theme::setCurrent(themeIndex == 0 ? Lingmo::ui::Theme::light()
+                                                      : Lingmo::ui::Theme::dark());
+        const std::string suffix = themeIndex == 0 ? "-light" : "-dark";
 
-    auto& w = window.window();
-    for (int i = 0; i < 8; ++i)
-        w.grab();
-    if (!w.grab().savePng(outDir + "/music-player-light.png"))
-        return 2;
+        music::MusicWindow window(files);
+        window.window().setScale(1.0);
+        window.show();
 
-    Lingmo::ui::Theme::setCurrent(Lingmo::ui::Theme::dark());
-    music::MusicWindow dark(files);
-    dark.window().setScale(1.0);
-    dark.show();
-    auto& dw = dark.window();
-    for (int i = 0; i < 8; ++i)
-        dw.grab();
-    if (!dw.grab().savePng(outDir + "/music-player-dark.png"))
-        return 3;
+        for (int page = 0; page < 5; ++page) {
+            window.navigate(pages[page]);
+            auto& w = window.window();
+            for (int i = 0; i < 8; ++i)
+                w.grab();
+            if (!w.grab().savePng(outDir + "/music-" + names[page] + suffix + ".png") && result == 0)
+                result = 2;
+        }
 
-    return 0;
+        // The full-screen overlay with its lyrics view.
+        window.navigate("now-playing");
+        window.setFullscreen(true);
+        auto& fw = window.window();
+        for (int i = 0; i < 8; ++i)
+            fw.grab();
+        if (!fw.grab().savePng(outDir + "/music-fullscreen" + suffix + ".png") && result == 0)
+            result = 3;
+    }
+
+    return result;
 }

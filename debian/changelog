@@ -1,3 +1,14 @@
+lingmo-music-player (1.2.0) unstable; urgency=medium
+
+  * Redesigned UI: sidebar navigation with Now Playing, Library, Playlists,
+    Local Files, Settings and full-screen lyrics pages.
+  * New local music library with file import, album covers and .lrc or
+    embedded lyrics, a play queue with shuffle and track/playlist repeat,
+    a mini bar, and a theme that follows the system with an in-app
+    light/dark override.
+
+ -- Lingmo OS Team <team@lingmo.org>  Wed, 09 Dec 2026 17:35:00 +0800
+
 lingmo-music-player (1.1.0) unstable; urgency=medium
 
   * Workspace version rotation: lingmo-installer-config is at PATCH 18, so
