@@ -38,8 +38,6 @@ protected:
 
 private:
     void refresh();
-    void addFiles();
-    void addFolder();
 
     Lingmo::ui::FileDropArea* m_dropArea = nullptr;
     Lingmo::ui::Label* m_dropTitle = nullptr;

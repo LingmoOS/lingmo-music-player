@@ -34,6 +34,9 @@ public:
     bool save() const;
     bool load();
 
+    // A test hook: store the settings somewhere else than the user's.
+    void setPath(const std::string& path) { m_path = path; }
+
 private:
     PlayerSettings m_settings;
     std::string m_path;

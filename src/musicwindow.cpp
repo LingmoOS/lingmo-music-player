@@ -21,6 +21,7 @@
 #include "ui/about_dialog.h"
 #include "ui/application.h"
 #include "ui/color_provider.h"
+#include "ui/file_chooser.h"
 #include "ui/glass_surface.h"
 #include "ui/header_button.h"
 #include "ui/label.h"
@@ -46,6 +47,43 @@ namespace music {
 namespace {
 
 constexpr double kHeaderHeight = 46;
+
+std::string importMimeForPattern(const std::string& pattern)
+{
+    // One mime per pattern; the portal accepts globs alone as well.
+    if (pattern == "*.mp3")
+        return "audio/mpeg";
+    if (pattern == "*.flac")
+        return "audio/flac";
+    if (pattern == "*.ogg" || pattern == "*.oga")
+        return "audio/ogg";
+    if (pattern == "*.opus")
+        return "audio/opus";
+    if (pattern == "*.m4a" || pattern == "*.mp4")
+        return "audio/mp4";
+    if (pattern == "*.wav")
+        return "audio/wav";
+    if (pattern == "*.wv")
+        return "audio/x-wavpack";
+    if (pattern == "*.ape")
+        return "audio/x-ape";
+    if (pattern == "*.wma")
+        return "audio/x-ms-wma";
+    return "application/octet-stream";
+}
+
+// From the patterns, the dialog's own filter format.
+Lingmo::ui::FileChooser::Filter importFilter(const std::string& name, const std::vector<std::string>& patterns)
+{
+    Lingmo::ui::FileChooser::Filter result;
+    result.name = name;
+    for (const std::string& pattern : patterns) {
+        result.patterns.push_back(pattern);
+        result.mimeTypes.push_back(importMimeForPattern(pattern));
+    }
+    return result;
+}
+
 constexpr double kSidebarWidth = 232;
 constexpr double kMinibarHeight = 56;
 
@@ -92,6 +130,7 @@ public:
         title->setWeight(600);
         title->setFontSize(Lingmo::ui::Theme::current().fontSize() + 2);
         menu = addChild<Lingmo::ui::HeaderButton>("menu", 32);
+        menu->setName("local-menu");
         menu->setName("menu-button");
     }
 
@@ -161,15 +200,19 @@ private:
 
 } // namespace
 
-MusicWindow::MusicWindow(std::vector<std::string> files)
+MusicWindow::MusicWindow(std::vector<std::string> files, const std::string& stateDirectory)
     : m_files(std::move(files))
     , m_playback(m_library)
     , m_window(std::make_unique<Lingmo::ui::Window>())
 {
+    if (!stateDirectory.empty()) {
+        m_library.setStateDirectory(stateDirectory);
+        m_settings.setPath(stateDirectory + "/settings.json");
+    }
     m_window->setTitle(tr("Music Player"));
     m_window->setRestoresSize("musicPlayer");
     m_window->setMinimumSize({760, 500});
-    m_window->resize({980, 640});
+    m_window->resize({1080, 700});
 
     icons::registerAll();
     m_about = std::make_unique<Lingmo::ui::AboutDialog>(m_window.get());
@@ -177,13 +220,8 @@ MusicWindow::MusicWindow(std::vector<std::string> files)
     m_about->setIconSource("lingmo-music-player");
     m_about->setDescription(tr("Play and manage your local music library."));
 
-    m_menu = std::make_unique<GlobalMenu>(Lingmo::ui::Application::instance()->sessionBus(), [this](int32_t id) {
-        if (id == 4) { // About
-            showAbout();
-        } else if (id == 2) { // Quit
-            Lingmo::ui::Application::instance()->quit();
-        }
-    });
+    m_menu = std::make_unique<GlobalMenu>(Lingmo::ui::Application::instance()->sessionBus(),
+                                          [this] { return menuEntries(); }, std::function<void()>{});
 
     // MPRIS for the Control Center.
     m_mpris = std::make_unique<MprisServer>(Lingmo::ui::Application::instance()->sessionBus(),
@@ -286,7 +324,7 @@ MusicWindow::MusicWindow(std::vector<std::string> files)
         m_menuButton->setVisible(!available);
         m_header->requestLayout();
     });
-    m_menuButton->setVisible(!m_menu->available());
+    m_menuButton->setVisible(!m_menu->isAvailable());
 
     // The library and its settings, then the first page.
     applySettings();
@@ -400,6 +438,7 @@ void MusicWindow::setFullscreen(bool fullscreen)
         return;
     m_fullscreen = fullscreen;
     m_fullscreenOverlay->setVisible(fullscreen);
+    updateMenus();
     if (fullscreen) {
         m_fullscreenOverlay->refreshTrack();
         m_fullscreenOverlay->refreshTransport();
@@ -452,6 +491,7 @@ void MusicWindow::showPage(const std::string& id)
     m_sidebar->setCurrent(id);
     m_navButtons->back()->setEnabled(canGoBack());
     m_navButtons->forward()->setEnabled(canGoForward());
+    updateMenus();
     m_root->requestLayout();
     m_pageHost->requestLayout();
 }
@@ -461,6 +501,7 @@ void MusicWindow::wirePlayback()
     m_playback.onStateChanged = [this] {
         refreshMinibar();
         playbackStateChanged.emit();
+        updateMenus();
         const bool playing = m_playback.player().state() == PlaybackState::Playing;
         m_mpris->setPlaybackStatus(playing ? MprisServer::PlaybackStatus::Playing
                                            : MprisServer::PlaybackStatus::Paused);
@@ -480,6 +521,7 @@ void MusicWindow::wirePlayback()
     m_playback.onTrackChanged = [this](uint64_t id) {
         refreshMinibar();
         trackChanged.emit(id);
+        updateMenus();
         if (m_fullscreen)
             m_fullscreenOverlay->refreshTrack();
     };
@@ -489,18 +531,8 @@ void MusicWindow::wirePlayback()
     m_minibar->onPlayPauseClicked = [this] { m_playback.togglePause(); };
     m_minibar->onNextClicked = [this] { m_playback.next(); };
     m_minibar->onPreviousClicked = [this] { m_playback.previous(); };
-    m_minibar->onShuffleClicked = [this] {
-        m_playback.setShuffle(!m_playback.shuffle());
-        saveSettings();
-    };
-    m_minibar->onRepeatClicked = [this] {
-        const LoopMode mode = m_playback.loop();
-        const LoopMode next = mode == LoopMode::None ? LoopMode::Playlist
-                                                     : mode == LoopMode::Playlist ? LoopMode::Track
-                                                                                  : LoopMode::None;
-        m_playback.setLoop(next);
-        saveSettings();
-    };
+    m_minibar->onShuffleClicked = [this] { toggleShuffle(); };
+    m_minibar->onRepeatClicked = [this] { cycleLoopMode(); };
     m_minibar->onVolumeChanged = [this](double volume) {
         m_playback.setVolume(volume);
         m_settings.settings().volume = volume;
@@ -529,8 +561,7 @@ void MusicWindow::applySettings()
 {
     m_settings.load();
     const PlayerSettings& settings = m_settings.settings();
-    m_playback.setShuffle(settings.playMode == 3);
-    m_playback.setLoop(loopForPlayMode(settings.playMode));
+    applyPlaybackMode();
     m_playback.setVolume(settings.volume);
     if (settings.audioDevice != "auto")
         m_playback.player().setAudioDevice(settings.audioDevice);
@@ -539,6 +570,13 @@ void MusicWindow::applySettings()
         Lingmo::ui::Theme::setCurrent(Lingmo::ui::Theme::light());
     else if (settings.themeMode == 2)
         Lingmo::ui::Theme::setCurrent(Lingmo::ui::Theme::dark());
+}
+
+void MusicWindow::applyPlaybackMode()
+{
+    const int mode = m_settings.settings().playMode;
+    m_playback.setShuffle(mode == 3);
+    m_playback.setLoop(loopForPlayMode(mode));
 }
 
 void MusicWindow::applyThemeMode(int mode)
@@ -557,16 +595,172 @@ void MusicWindow::saveSettings()
     m_settings.save();
 }
 
+std::vector<GlobalMenu::Entry> MusicWindow::menuEntries()
+{
+    using E = GlobalMenu::Entry;
+    auto item = [](std::string label, std::function<void()> action) {
+        E entry;
+        entry.label = std::move(label);
+        entry.action = std::move(action);
+        return entry;
+    };
+    auto check = [](std::string label, bool checked, std::function<void()> action) {
+        E entry;
+        entry.label = std::move(label);
+        entry.action = std::move(action);
+        entry.checkable = true;
+        entry.checked = checked;
+        return entry;
+    };
+    auto separator = [] {
+        E entry;
+        entry.separator = true;
+        return entry;
+    };
+
+    E app;
+    app.label = tr("Music Player");
+    app.children = {
+        item(tr("About Music Player"), [this] { showAbout(); }),
+        separator(),
+        item(tr("Quit"), [] { Lingmo::ui::Application::instance()->quit(); }),
+    };
+
+    E file;
+    file.label = tr("File");
+    file.children = {
+        item(tr("Import Files…"), [this] { chooseImportFiles(); }),
+        item(tr("Import Folder…"), [this] { chooseImportFolder(); }),
+    };
+
+    const bool playing = m_playback.player().state() == PlaybackState::Playing;
+    const LoopMode loop = m_playback.loop();
+    E playback;
+    playback.label = tr("Playback");
+    E repeat;
+    repeat.label = tr("Repeat");
+    repeat.children = {
+        check(tr("Off"), loop == LoopMode::None, [this] { setLoopMode(LoopMode::None); }),
+        check(tr("All Tracks"), loop == LoopMode::Playlist, [this] { setLoopMode(LoopMode::Playlist); }),
+        check(tr("One Track"), loop == LoopMode::Track, [this] { setLoopMode(LoopMode::Track); }),
+    };
+    playback.children = {
+        item(playing ? tr("Pause") : tr("Play"), [this] { m_playback.togglePause(); }),
+        item(tr("Next"), [this] { m_playback.next(); }),
+        item(tr("Previous"), [this] { m_playback.previous(); }),
+        separator(),
+        check(tr("Shuffle"), m_playback.shuffle(), [this] { toggleShuffle(); }),
+        std::move(repeat),
+    };
+
+    E view;
+    view.label = tr("View");
+    const std::pair<const char*, const char*> destinations[] = {
+        {"now-playing", tr("Now Playing")},
+        {"library", tr("Music Library")},
+        {"playlists", tr("Playlists")},
+        {"local-files", tr("Local Files")},
+        {"settings", tr("Settings")},
+    };
+    const std::string current = currentPageId();
+    for (const auto& [id, title] : destinations)
+        view.children.push_back(check(title, current == id, [this, id] { navigate(id); }));
+    view.children.push_back(separator());
+    view.children.push_back(check(tr("Full Screen"), m_fullscreen, [this] { setFullscreen(!m_fullscreen); }));
+
+    E help;
+    help.label = tr("Help");
+    help.children = {item(tr("About Music Player"), [this] { showAbout(); })};
+
+    return {std::move(app), std::move(file), std::move(playback), std::move(view), std::move(help)};
+}
+
+void MusicWindow::updateMenus()
+{
+    if (m_menu)
+        m_menu->update();
+}
+
+void MusicWindow::toggleShuffle()
+{
+    setPlayMode(m_settings.settings().playMode == 3 ? 0 : 3);
+}
+
+void MusicWindow::setLoopMode(LoopMode mode)
+{
+    setPlayMode(mode == LoopMode::Playlist ? 1 : mode == LoopMode::Track ? 2 : 0);
+}
+
+void MusicWindow::setPlayMode(int mode)
+{
+    m_settings.settings().playMode = mode;
+    applyPlaybackMode();
+    saveSettings();
+    refreshMinibar();
+    updateMenus();
+    playbackStateChanged.emit();
+}
+
+void MusicWindow::cycleLoopMode()
+{
+    const LoopMode mode = m_playback.loop();
+    setLoopMode(mode == LoopMode::None ? LoopMode::Playlist
+                                       : mode == LoopMode::Playlist ? LoopMode::Track : LoopMode::None);
+}
+
+void MusicWindow::chooseImportFiles()
+{
+    Lingmo::ui::FileChooser chooser(m_window.get());
+    chooser.setMode(Lingmo::ui::FileChooser::Mode::OpenFiles);
+    chooser.setTitle(tr("Add files"));
+    chooser.setFilters({importFilter(tr("Audio files"),
+                                     {"*.mp3", "*.flac", "*.ogg", "*.oga", "*.opus", "*.m4a", "*.mp4",
+                                      "*.wav", "*.wv", "*.ape", "*.wma"}),
+                        importFilter(tr("All files"), {"*"})});
+    chooser.onAccepted = [this](const std::vector<std::string>& paths, const std::string&) {
+        if (!paths.empty())
+            m_library.addFiles(paths);
+    };
+    chooser.open();
+}
+
+void MusicWindow::chooseImportFolder()
+{
+    Lingmo::ui::FileChooser chooser(m_window.get());
+    chooser.setMode(Lingmo::ui::FileChooser::Mode::OpenFolder);
+    chooser.setTitle(tr("Add folder"));
+    chooser.onAccepted = [this](const std::vector<std::string>& paths, const std::string&) {
+        if (!paths.empty())
+            m_library.addFolder(paths.front());
+    };
+    chooser.open();
+}
+
 void MusicWindow::showMenu()
 {
+    // The compact fallback carries the very same entries as the global menu.
     m_localMenu = std::make_unique<Lingmo::ui::Menu>();
     Lingmo::ui::Menu& menu = *m_localMenu;
-    menu.addItem(tr("Now Playing"), [this] { navigate("now-playing"); });
-    menu.addItem(tr("Music Library"), [this] { navigate("library"); });
-    menu.addItem(tr("Quit"), [] { Lingmo::ui::Application::instance()->quit(); });
-    menu.addSeparator();
-    Lingmo::ui::Menu* help = menu.addSubmenu(tr("Help"));
-    help->addItem(tr("About Music Player"), [this] { showAbout(); });
+    std::function<void(Lingmo::ui::Menu&, const std::vector<GlobalMenu::Entry>&)> fill;
+    fill = [&fill](Lingmo::ui::Menu& target, const std::vector<GlobalMenu::Entry>& entries) {
+        for (const GlobalMenu::Entry& entry : entries) {
+            if (!entry.visible)
+                continue;
+            if (entry.separator) {
+                target.addSeparator();
+                continue;
+            }
+            if (!entry.children.empty()) {
+                fill(*target.addSubmenu(entry.label), entry.children);
+                continue;
+            }
+            const size_t row = target.addItem(entry.label, entry.action ? entry.action : [] {});
+            target.setItemEnabled(row, entry.enabled);
+            if (entry.checkable)
+                target.setItemChecked(row, entry.checked);
+        }
+    };
+    fill(menu, menuEntries());
     menu.popupFor(m_menuButton, 4);
 }
 

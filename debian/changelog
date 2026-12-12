@@ -1,3 +1,20 @@
+lingmo-music-player (1.3.0) unstable; urgency=medium
+
+  * Full global-menu support: Music Player, File, Playback, View and Help
+    menus exported over com.canonical.dbusmenu, with live Play/Pause labels,
+    shuffle and repeat radio states, per-page view radios and a full-screen
+    toggle; the compact fallback menu is built from the same entries.
+  * One command layer behind the menus, the mini bar, the Now Playing
+    transport and the settings page: the play mode persists consistently
+    from every control. Import file/folder choosers live on the window.
+  * Layout: a centred content column on Now Playing and Settings, a larger
+    default window (1080x700).
+  * Tests: menu entries/command layer and a mock-registrar D-Bus
+    integration test; the preview capture uses an isolated state directory
+    instead of the user's library.
+
+ -- Lingmo OS Team <team@lingmo.org>  Sun, 13 Dec 2026 00:55:00 +0800
+
 lingmo-music-player (1.2.2) unstable; urgency=medium
 
   * Visual polish: a larger hero artwork with a soft shadow, an accent

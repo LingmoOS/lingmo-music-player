@@ -9,7 +9,6 @@
 #include "base/strings.h"
 #include "ui/button.h"
 #include "ui/color_provider.h"
-#include "ui/file_chooser.h"
 #include "ui/file_drop_area.h"
 #include "ui/label.h"
 #include "ui/painter.h"
@@ -18,46 +17,6 @@
 using Lingmo::I18n::tr;
 
 namespace music {
-
-namespace {
-
-std::string mimeTypeForPattern(const std::string& pattern)
-{
-    // One mime per pattern; the portal accepts globs alone as well.
-    if (pattern == "*.mp3")
-        return "audio/mpeg";
-    if (pattern == "*.flac")
-        return "audio/flac";
-    if (pattern == "*.ogg" || pattern == "*.oga")
-        return "audio/ogg";
-    if (pattern == "*.opus")
-        return "audio/opus";
-    if (pattern == "*.m4a" || pattern == "*.mp4")
-        return "audio/mp4";
-    if (pattern == "*.wav")
-        return "audio/wav";
-    if (pattern == "*.wv")
-        return "audio/x-wavpack";
-    if (pattern == "*.ape")
-        return "audio/x-ape";
-    if (pattern == "*.wma")
-        return "audio/x-ms-wma";
-    return "application/octet-stream";
-}
-
-// From the patterns, the dialog's own filter format.
-Lingmo::ui::FileChooser::Filter filter(const std::string& name, const std::vector<std::string>& patterns)
-{
-    Lingmo::ui::FileChooser::Filter result;
-    result.name = name;
-    for (const std::string& pattern : patterns) {
-        result.patterns.push_back(pattern);
-        result.mimeTypes.push_back(mimeTypeForPattern(pattern));
-    }
-    return result;
-}
-
-} // namespace
 
 ImportPage::ImportPage(MusicWindow& window)
     : Page(window)
@@ -85,9 +44,9 @@ ImportPage::ImportPage(MusicWindow& window)
     m_dropHint->setTextAlignment(Lingmo::ui::Label::TextAlignment::Center);
 
     m_addFiles = addChild<Lingmo::ui::Button>(tr("Add files"));
-    m_addFiles->onClicked = [this] { addFiles(); };
+    m_addFiles->onClicked = [this] { appWindow().chooseImportFiles(); };
     m_addFolder = addChild<Lingmo::ui::Button>(tr("Add folder"));
-    m_addFolder->onClicked = [this] { addFolder(); };
+    m_addFolder->onClicked = [this] { appWindow().chooseImportFolder(); };
 
     m_progress = addChild<Lingmo::ui::Label>();
     m_progress->setColor(Lingmo::ui::ColorId::DisabledText);
@@ -143,38 +102,6 @@ ImportPage::ImportPage(MusicWindow& window)
 void ImportPage::activate()
 {
     refresh();
-}
-
-void ImportPage::addFiles()
-{
-    Lingmo::ui::FileChooser chooser(&appWindow().window());
-    chooser.setMode(Lingmo::ui::FileChooser::Mode::OpenFiles);
-    chooser.setTitle(tr("Add files"));
-    chooser.setFilters({filter(tr("Audio files"),
-                               {"*.mp3", "*.flac", "*.ogg", "*.oga", "*.opus", "*.m4a", "*.mp4",
-                                "*.wav", "*.wv", "*.ape", "*.wma"}),
-                        filter(tr("All files"), {"*"})});
-    chooser.onAccepted = [this](const std::vector<std::string>& paths, const std::string&) {
-        if (paths.empty())
-            return;
-        appWindow().library().addFiles(paths);
-        refresh();
-    };
-    chooser.open();
-}
-
-void ImportPage::addFolder()
-{
-    Lingmo::ui::FileChooser chooser(&appWindow().window());
-    chooser.setMode(Lingmo::ui::FileChooser::Mode::OpenFolder);
-    chooser.setTitle(tr("Add folder"));
-    chooser.onAccepted = [this](const std::vector<std::string>& paths, const std::string&) {
-        if (paths.empty())
-            return;
-        appWindow().library().addFolder(paths.front());
-        refresh();
-    };
-    chooser.open();
 }
 
 void ImportPage::refresh()

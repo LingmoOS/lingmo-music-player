@@ -9,6 +9,7 @@
 
 #pragma once
 
+#include "globalmenu.h"
 #include "library.h"
 #include "playback.h"
 #include "settings.h"
@@ -36,7 +37,6 @@ class AboutDialog;
 
 namespace music {
 
-class GlobalMenu;
 class Minibar;
 class MprisServer;
 class Page;
@@ -45,7 +45,9 @@ class FullscreenOverlay;
 class MusicWindow
 {
 public:
-    explicit MusicWindow(std::vector<std::string> files = {});
+    // `stateDirectory` redirects the library and the settings stores, for
+    // tests and previews; empty means the user's own state directory.
+    explicit MusicWindow(std::vector<std::string> files = {}, const std::string& stateDirectory = {});
     ~MusicWindow();
 
     MusicWindow(const MusicWindow&) = delete;
@@ -85,6 +87,18 @@ public:
     void applyThemeMode(int mode);
     void saveSettings();
 
+    // The single command layer behind the global menu, the compact fallback
+    // menu and the in-window controls. The play mode is the settings' single
+    // choice: order, playlist loop, track loop or shuffle.
+    std::vector<GlobalMenu::Entry> menuEntries();
+    void updateMenus();
+    void chooseImportFiles();
+    void chooseImportFolder();
+    void toggleShuffle();
+    void cycleLoopMode();
+    void setLoopMode(LoopMode mode);
+    void setPlayMode(int mode); // 0 order, 1 playlist loop, 2 track loop, 3 shuffle
+
     // The view pages place their content into, for tests and dumps.
     Lingmo::ui::View* pageHost() const { return m_pageHost; }
 
@@ -99,6 +113,7 @@ public:
 private:
     void wirePlayback();
     void applySettings();
+    void applyPlaybackMode();
     void showMenu();
     Page* pageFor(const std::string& id);
     void showPage(const std::string& id);

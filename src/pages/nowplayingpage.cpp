@@ -90,7 +90,7 @@ NowPlayingPage::NowPlayingPage(MusicWindow& window)
     m_shuffle->setIconMargins(9);
     m_shuffle->setToolTip(tr("Shuffle"));
     m_shuffle->onClicked = [this] {
-        appWindow().playback().setShuffle(!appWindow().playback().shuffle());
+        appWindow().toggleShuffle();
         refreshTransport();
     };
     m_previous = addChild<Lingmo::ui::RoundImageButton>("media-skip-backward", 38);
@@ -111,15 +111,7 @@ NowPlayingPage::NowPlayingPage(MusicWindow& window)
     m_repeat->setIconMargins(9);
     m_repeat->setToolTip(tr("Repeat"));
     m_repeat->onClicked = [this] {
-        const LoopMode mode = appWindow().playback().loop();
-        const LoopMode next = mode == LoopMode::None ? LoopMode::Playlist
-                                                     : mode == LoopMode::Playlist ? LoopMode::Track
-                                                                                  : LoopMode::None;
-        appWindow().playback().setLoop(next);
-        appWindow().settingsStore().settings().playMode = next == LoopMode::Playlist ? 1
-                                                          : next == LoopMode::Track  ? 2
-                                                                                     : 0;
-        appWindow().saveSettings();
+        appWindow().cycleLoopMode();
         refreshTransport();
     };
     m_expand = addChild<Lingmo::ui::RoundImageButton>("expand", 30);
@@ -295,14 +287,17 @@ void NowPlayingPage::paint(Lingmo::ui::Painter& painter)
 void NowPlayingPage::layout()
 {
     const Lingmo::ui::RectF rect = localRect();
-    const Lingmo::ui::Theme& theme = Lingmo::ui::Theme::current();
+    // A centred content column keeps the hero and the queue together on
+    // wide windows instead of spreading them across the whole pane.
+    const double contentW = std::min(rect.width - 2 * kPagePadding, 760.0);
+    const double contentX = (rect.width - contentW) / 2;
     // Hero: artwork left, everything else right of it.
     const double artworkY = 24;
-    m_artwork->setGeometry({kPagePadding, artworkY, kArtworkSize, kArtworkSize});
-    m_artworkNote->setGeometry({kPagePadding + (kArtworkSize - 64) / 2,
+    m_artwork->setGeometry({contentX, artworkY, kArtworkSize, kArtworkSize});
+    m_artworkNote->setGeometry({contentX + (kArtworkSize - 64) / 2,
                                 artworkY + (kArtworkSize - 64) / 2, 64, 64});
-    const double textLeft = kPagePadding + kArtworkSize + 32;
-    const double textRight = rect.width - kPagePadding - 44;
+    const double textLeft = contentX + kArtworkSize + 32;
+    const double textRight = contentX + contentW - 44;
     m_title->setGeometry({textLeft, artworkY + 10, textRight - textLeft, 36});
     m_artist->setGeometry({textLeft, artworkY + 54, textRight - textLeft, 20});
 
@@ -332,14 +327,14 @@ void NowPlayingPage::layout()
     m_next->setGeometry({x, transportY + 2, 38, 38});
     x += 50;
     m_repeat->setGeometry({x, transportY + 4, 34, 34});
-    m_expand->setGeometry({rect.width - kPagePadding - 30 + 12, artworkY + 4, 30, 30});
+    m_expand->setGeometry({contentX + contentW - 30 + 12, artworkY + 4, 30, 30});
 
-    // The queue below the hero.
+    // The queue below the hero, in the same column.
     const double queueTop = kPagePadding + kHeroHeight + 8;
-    m_queueTitle->setGeometry({kPagePadding, queueTop, 240, 24});
-    m_sort->setGeometry({rect.width - kPagePadding - 30 + 12, queueTop - 2, 30, 30});
-    m_queueList->setGeometry({0, queueTop + 32, rect.width, std::max(0.0, rect.height - queueTop - 32)});
-    (void)theme;
+    m_queueTitle->setGeometry({contentX, queueTop, 240, 24});
+    m_sort->setGeometry({contentX + contentW - 30 + 12, queueTop - 2, 30, 30});
+    m_queueList->setGeometry({contentX - 12, queueTop + 32, contentW + 24,
+                              std::max(0.0, rect.height - queueTop - 32)});
 }
 
 } // namespace music

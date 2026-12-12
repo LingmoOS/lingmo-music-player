@@ -24,6 +24,14 @@ int main(int argc, char** argv)
     const std::string outDir = argv[1];
     std::filesystem::create_directories(outDir);
 
+    // An isolated state directory: the preview never touches the real
+    // library, settings or cover cache. The stores resolve the user's home
+    // from the account database, so this goes through the window's own hook
+    // rather than environment variables.
+    const std::filesystem::path state = std::filesystem::temp_directory_path() / "music-capture-state";
+    std::filesystem::remove_all(state);
+    std::filesystem::create_directories(state);
+
     std::vector<std::string> files;
     for (int i = 2; i < argc; ++i)
         files.push_back(argv[i]);
@@ -43,7 +51,7 @@ int main(int argc, char** argv)
                                                       : Lingmo::ui::Theme::dark());
         const std::string suffix = themeIndex == 0 ? "-light" : "-dark";
 
-        music::MusicWindow window(files);
+        music::MusicWindow window(files, state.string());
         window.window().setScale(1.0);
         window.show();
 

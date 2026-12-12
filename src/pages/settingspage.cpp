@@ -42,13 +42,7 @@ SettingsPage::SettingsPage(MusicWindow& window)
     m_playModeLabel = addChild<Lingmo::ui::Label>(tr("Play mode"));
     m_playMode = addChild<Lingmo::ui::RowComboBox>();
     m_playMode->setItems({tr("In order"), tr("Repeat all"), tr("Repeat one"), tr("Shuffle")});
-    m_playMode->onActivated = [this](int index) {
-        PlayerSettings& settings = appWindow().settingsStore().settings();
-        settings.playMode = index;
-        appWindow().playback().setShuffle(index == 3);
-        appWindow().playback().setLoop(loopForPlayMode(index));
-        appWindow().saveSettings();
-    };
+    m_playMode->onActivated = [this](int index) { appWindow().setPlayMode(index); };
 
     m_autoplayLabel = addChild<Lingmo::ui::Label>(tr("Autoplay on launch"));
     m_autoplay = addChild<Lingmo::ui::Switch>();
@@ -107,8 +101,9 @@ void SettingsPage::rebuildDeviceItems()
 void SettingsPage::layout()
 {
     const Lingmo::ui::RectF rect = localRect();
-    const double left = 32;
-    const double rowWidth = std::min(rect.width - left - 32, 560.0);
+    // The same centred column as the Now Playing page.
+    const double rowWidth = std::min(rect.width - 64, 560.0);
+    const double left = (rect.width - rowWidth) / 2;
     double y = 24;
     m_deviceLabel->setGeometry({left + 16, y + (kRowHeight - 18) / 2, 220, 18});
     const Lingmo::ui::SizeF deviceHint = m_device->sizeHint();
@@ -135,8 +130,8 @@ void SettingsPage::layout()
 void SettingsPage::paint(Lingmo::ui::Painter& painter)
 {
     const Lingmo::ui::Theme& theme = Lingmo::ui::Theme::current();
-    const double left = 32;
-    const double rowWidth = std::min(localRect().width - left - 32, 560.0);
+    const double rowWidth = std::min(localRect().width - 64, 560.0);
+    const double left = (localRect().width - rowWidth) / 2;
     // Three playback rows, then one appearance row, each in a lit plate.
     painter.fillRoundedRect({left, 24, rowWidth, kRowHeight * 3}, theme.bigRadius, theme.secondBackground);
     painter.fillRoundedRect({left, 24 + kRowHeight * 3 + 24, rowWidth, kRowHeight}, theme.bigRadius,
