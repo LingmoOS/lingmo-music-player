@@ -73,13 +73,12 @@ int main(int argc, char** argv)
             "repeat choices exported");
     require(find(entries, "Full Screen") != nullptr, "full screen exported");
 
-    // The view menu's radio follows the current page.
-    require(find(entries, "Now Playing")->checked, "now playing checked initially");
-    require(!find(entries, "Music Library")->checked, "library unchecked initially");
-    window.navigate("library");
-    entries = window.menuEntries();
-    require(find(entries, "Music Library")->checked, "library checked after navigating");
-    require(!find(entries, "Now Playing")->checked, "now playing unchecked after navigating");
+    // The sidebar owns page navigation: no destinations duplicated in the
+    // menus, the view group carries only what the sidebar cannot do.
+    require(find(entries, "Now Playing") == nullptr && find(entries, "Music Library") == nullptr,
+            "no sidebar destinations duplicated in the menus");
+    require(find(entries, "Playlists") == nullptr && find(entries, "Settings") == nullptr,
+            "no playlists or settings destinations in the menus");
 
     // The play mode is one choice behind every control: shuffle and the
     // repeat radios are its projections.

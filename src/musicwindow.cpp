@@ -274,14 +274,8 @@ MusicWindow::MusicWindow(std::vector<std::string> files, const std::string& stat
         {"playlists", tr("Playlists"), "format-unordered-list-symbolic"},
         {"local-files", tr("Local Files"), "folder-download-symbolic"},
         {"settings", tr("Settings"), "applications-preferences-symbolic"},
-        {"about", tr("About"), "help-about-symbolic"},
     });
-    m_sidebar->onActivated = [this](const std::string& id) {
-        if (id == "about")
-            showAbout();
-        else
-            navigate(id);
-    };
+    m_sidebar->onActivated = [this](const std::string& id) { navigate(id); };
 
     m_pageHost = root->addChild<Lingmo::ui::View>();
     m_pageHost->setName("page-host");
@@ -655,17 +649,8 @@ std::vector<GlobalMenu::Entry> MusicWindow::menuEntries()
 
     E view;
     view.label = tr("View");
-    const std::pair<const char*, const char*> destinations[] = {
-        {"now-playing", tr("Now Playing")},
-        {"library", tr("Music Library")},
-        {"playlists", tr("Playlists")},
-        {"local-files", tr("Local Files")},
-        {"settings", tr("Settings")},
-    };
-    const std::string current = currentPageId();
-    for (const auto& [id, title] : destinations)
-        view.children.push_back(check(title, current == id, [this, id] { navigate(id); }));
-    view.children.push_back(separator());
+    // No page destinations here: the sidebar owns those, and the same
+    // commands must not live in both places. Only what it cannot do.
     view.children.push_back(check(tr("Full Screen"), m_fullscreen, [this] { setFullscreen(!m_fullscreen); }));
 
     E help;

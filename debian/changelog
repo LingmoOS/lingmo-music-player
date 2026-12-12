@@ -1,3 +1,12 @@
+lingmo-music-player (1.3.1) unstable; urgency=medium
+
+  * Keep the sidebar and the global menu out of each other's way: the View
+    menu no longer repeats the sidebar's page destinations (Full Screen
+    stays), and the sidebar's About entry is gone — About lives in the
+    global menu's Help group, as the status bar spec requires.
+
+ -- Lingmo OS Team <team@lingmo.org>  Sun, 13 Dec 2026 01:20:00 +0800
+
 lingmo-music-player (1.3.0) unstable; urgency=medium
 
   * Full global-menu support: Music Player, File, Playback, View and Help
